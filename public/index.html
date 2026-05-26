@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Cards Against The Industry</title>
+  <meta name="description" content="A scandalously fun multiplayer card game about the music industry."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@300;400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <script src="/socket.io/socket.io.js"></script>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<!-- ═══ ANIMATED BG ═══ -->
+<div class="bg-layer">
+  <div class="bg-gradient"></div>
+  <div class="bg-grid"></div>
+  <div class="bg-vignette"></div>
+  <div class="scanlines"></div>
+</div>
+<canvas id="particleCanvas"></canvas>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- INTRO SCREEN                                     -->
+<!-- ═══════════════════════════════════════════════ -->
+<div id="screen-intro" class="screen active intro-screen">
+  <div class="intro-bg" style="background-image:url('cards_against_humanity.jpeg')"></div>
+  <div class="intro-overlay">
+    <div class="intro-brand">
+      <div class="intro-eyebrow">THE GAME NOBODY ASKED FOR</div>
+      <h1 class="intro-title">CARDS<br/><span class="intro-accent">AGAINST THE</span><br/>INDUSTRY</h1>
+      <div class="intro-sub">A viciously honest card game about the music biz</div>
+    </div>
+    <button id="skipBtn" class="skip-btn">ENTER THE ROOM ▶</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- LOBBY SCREEN                                     -->
+<!-- ═══════════════════════════════════════════════ -->
+<div id="screen-lobby" class="screen lobby-screen" style="background-image:url('cards_against_humanity.jpeg');background-size:cover;background-position:center;">
+  <div class="lobby-container">
+    <div class="logo-block">
+      <div class="logo-eyebrow">THE GAME NOBODY ASKED FOR</div>
+      <h1 class="logo-title">CARDS<br/><span class="logo-accent">AGAINST THE</span><br/>INDUSTRY</h1>
+      <div class="logo-sub">A viciously honest card game about the music biz</div>
+    </div>
+
+    <div class="join-panel glass-panel">
+      <div class="join-header">JOIN THE ROOM</div>
+      <div class="input-group">
+        <input id="nameInput" class="gta-input" type="text" placeholder="YOUR STREET NAME" maxlength="20" autocomplete="off"/>
+        <div class="input-bar"></div>
+      </div>
+      <button id="joinBtn" class="gta-btn btn-primary">
+        <span class="btn-text">ENTER THE GAME</span>
+        <div class="btn-shine"></div>
+      </button>
+      <div id="joinError" class="error-msg"></div>
+    </div>
+
+    <div id="waitingPlayers" class="waiting-panel glass-panel" style="display:none">
+      <div class="waiting-title">PLAYERS IN THE ROOM <span id="playerCount">0</span>/5</div>
+      <div id="playerRoster" class="player-roster"></div>
+      <button id="startBtn" class="gta-btn btn-secondary" style="display:none">
+        <span class="btn-text">🎮 START GAME</span>
+        <div class="btn-shine"></div>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- GAME SCREEN                                      -->
+<!-- ═══════════════════════════════════════════════ -->
+<div id="screen-game" class="screen game-screen">
+
+  <!-- TOP HUD -->
+  <header class="game-hud">
+    <div class="hud-left">
+      <div class="hud-title">CARDS VS THE INDUSTRY</div>
+      <div class="hud-round">ROUND <span id="hudRound">1</span></div>
+    </div>
+    <div class="hud-center">
+      <div id="timerRing" class="timer-ring">
+        <svg viewBox="0 0 60 60">
+          <circle class="timer-bg" cx="30" cy="30" r="26"/>
+          <circle id="timerCircle" class="timer-arc" cx="30" cy="30" r="26"
+            stroke-dasharray="163.36" stroke-dashoffset="0"/>
+        </svg>
+        <span id="timerNum" class="timer-num">--</span>
+      </div>
+    </div>
+    <div class="hud-right">
+      <div id="hudPhase" class="hud-phase">LOBBY</div>
+    </div>
+  </header>
+
+  <!-- MAIN AREA: sidebar + center -->
+  <div class="game-body">
+
+    <!-- SCOREBOARD -->
+    <aside id="scoreboard" class="scoreboard glass-panel">
+      <div class="score-title">⚡ LEADERBOARD</div>
+      <div id="scoreList" class="score-list"></div>
+    </aside>
+
+    <!-- CENTER STAGE -->
+    <section class="center-stage">
+
+      <!-- PICKING -->
+      <div id="phase-picking" class="phase-block">
+        <div class="black-card-wrapper">
+          <div id="blackCardEl" class="card card-black">
+            <div class="card-corner top-left">♠</div>
+            <div class="card-text" id="blackCardText"></div>
+            <div class="card-corner bottom-right">♠</div>
+          </div>
+        </div>
+        <div id="czarWait" class="czar-notice" style="display:none">
+          <div class="czar-badge">👑 YOU ARE THE CARD CZAR</div>
+          <p>Wait for players to submit…</p>
+          <div id="submissionCounter" class="sub-counter"></div>
+        </div>
+        <div id="pickingInfo" class="picking-info"></div>
+      </div>
+
+      <!-- JUDGING -->
+      <div id="phase-judging" class="phase-block">
+        <div class="judge-header">
+          <div class="card card-black card-mini">
+            <div class="card-text" id="blackCardMini"></div>
+          </div>
+          <div id="judgeInstruction" class="judge-instruction"></div>
+        </div>
+        <div id="submissionsGrid" class="submissions-grid"></div>
+      </div>
+
+      <!-- RESULTS -->
+      <div id="phase-results" class="phase-block">
+        <div class="results-panel glass-panel">
+          <div class="results-title">🏆 ROUND WINNER</div>
+          <div id="winnerName" class="winner-name"></div>
+          <div id="winnerCards" class="winner-cards"></div>
+          <div class="results-next">Next round starting…</div>
+        </div>
+      </div>
+
+      <!-- ENDED -->
+      <div id="phase-ended" class="phase-block">
+        <div class="ended-panel glass-panel">
+          <div class="ended-eyebrow">GAME OVER</div>
+          <div id="gameWinnerName" class="game-winner-name"></div>
+          <div class="ended-sub">has destroyed everyone's dignity</div>
+          <div id="finalScores" class="final-scores"></div>
+          <button id="restartBtn" class="gta-btn btn-primary" style="width:auto;min-width:200px">
+            <span class="btn-text">🔄 PLAY AGAIN</span>
+            <div class="btn-shine"></div>
+          </button>
+        </div>
+      </div>
+
+    </section>
+  </div>
+
+  <!-- HAND AREA (fixed bottom bar) -->
+  <footer id="handArea" class="hand-area">
+    <div class="hand-top-bar">
+      <div class="hand-label">YOUR HAND</div>
+      <div id="handActions" class="hand-actions" style="display:none">
+        <button id="clearSelBtn" class="gta-btn btn-ghost">CLEAR</button>
+        <button id="submitBtn" class="gta-btn btn-accent" disabled>
+          <span class="btn-text">PLAY CARD</span>
+          <div class="btn-shine"></div>
+        </button>
+      </div>
+    </div>
+    <div id="handCards" class="hand-cards"></div>
+  </footer>
+
+</div>
+
+<!-- TOAST -->
+<div id="toast" class="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
